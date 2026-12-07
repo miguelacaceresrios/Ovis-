@@ -7,46 +7,64 @@
 Plataforma de comunicación autoalojada con texto, voz, video, búsqueda y archivos. Este documento define el stack y las decisiones técnicas de la Ruta C (funcionalidad completa, despliegue a largo plazo).
 
 > [!NOTE]
-> **Fase de diseño.** Todavía no hay nada desplegado. Las decisiones abiertas están en [Decisiones pendientes](#4-decisiones-pendientes).
+> **Fase de diseño.** Todavía no hay nada desplegado. Las decisiones abiertas están en [Decisiones pendientes](#4-decisiones-pendientes). Datos verificados a diciembre de 2026.
 
 ## Cuál elegir
 
 | | C1 — Fluxer | C2 — Matrix |
 | :--- | :--- | :--- |
 | **Elegir si…** | Se quiere una experiencia tipo Discord y no hace falta conectar con Discord | Hace falta puente con Discord u otras plataformas |
-| **Voz y video** | LiveKit | Element Call + LiveKit |
+| **Voz y video** | LiveKit (incluido) | Element Call + LiveKit |
 | **Puente a Discord** | No | Sí (mautrix-discord) |
-| **Despliegue** | Docker Compose (~20 contenedores) | Playbook Ansible (lo automatiza casi todo) |
-| **Madurez** | Proyecto joven, por validar | Muy madura |
-| **Riesgo principal** | Continuidad del proyecto | Más piezas que operar; ToS de Discord en modo puppeting |
+| **Despliegue** | Un contenedor con Docker Compose | Playbook Ansible (varios contenedores) |
+| **RAM** | 2 GB mín. / 4 GB recomendado | 4 GB mín. / 8 GB recomendado |
+| **Madurez** | Joven (enero de 2026), muy activo | Muy madura |
+| **Riesgo principal** | Depende casi por completo de una persona | Más piezas que operar; ToS de Discord en modo puppeting |
 
-**Regla rápida:** si el puente a Discord es imprescindible → C2. Si no, depende de la evaluación de madurez de Fluxer.
+**Regla rápida:** si el puente a Discord es imprescindible → C2. Si no, C1 es bastante más simple de operar, siempre que se acepte el riesgo de depender de un solo mantenedor.
 
 ---
 
 ## 1. Variante C1 — Fluxer
 
-Plataforma de chat autoalojada que reimplementa la experiencia de Discord. El despliegue oficial son unos veinte contenedores con Docker Compose.
+[Fluxer](https://github.com/fluxerapp/fluxer) es una plataforma de chat autoalojada tipo Discord: texto, voz, video, compartir pantalla, hilos, foros, roles y moderación. Los mismos clientes de escritorio y móvil sirven para la instancia oficial y para las autoalojadas.
 
-| Componente | Tecnología | Función |
-| :--- | :--- | :--- |
-| API | TypeScript | Lógica de negocio y endpoints HTTP |
-| Gateway | Erlang | WebSocket en tiempo real |
-| Voz y video | LiveKit | SFU de audio y video |
-| Mensajería interna | NATS | Comunicación entre servicios |
-| Caché | Valkey | Almacenamiento en memoria |
-| Búsqueda | Meilisearch | Búsqueda de mensajes |
-| Archivos | SeaweedFS | Objetos y adjuntos |
-| Base de datos | PostgreSQL | Persistencia principal |
-| Proxy y TLS | Caddy | Reverse proxy y certificados |
+### Arquitectura
 
-**A favor:** voz, video, búsqueda y archivos de serie; experiencia nativa tipo Discord.
+Desde finales de 2026, **toda la instancia corre en un único contenedor**. Dentro, `fluxerd` arranca, vigila y reinicia cada parte. Todos los datos (base de datos, archivos, índice de búsqueda, certificados, claves y backups) viven en un único volumen, `fluxer-data`.
+
+| Parte | Tecnología | Función | ¿Opcional? |
+| :--- | :--- | :--- | :--- |
+| `fluxerd` | Go / Rust | Supervisor; incluye el proxy (Caddy) y la cola de mensajes (NATS) | No |
+| API y worker | TypeScript | Lógica de negocio, endpoints HTTP, tareas en segundo plano | No |
+| Gateway | Gleam (BEAM/Erlang) | WebSocket en tiempo real | No |
+| Servicios Rust | Rust | Usuarios, mensajes, push, media-proxy, previsualización de enlaces… | Previews: sí |
+| Base de datos | PostgreSQL | Persistencia; también caché y rate limits | Se puede usar uno externo |
+| Archivos | Disco local | Adjuntos en el volumen de datos | Se puede usar S3 externo |
+| Búsqueda | Meilisearch | Búsqueda de mensajes | Sí, o externo |
+| Voz y video | LiveKit | SFU de audio y video | Sí, o en otra máquina |
+
+Valkey y SeaweedFS solo aparecen en instalaciones antiguas; las nuevas no los usan.
+
+### Evaluación de madurez
+
+| Criterio | Estado |
+| :--- | :--- |
+| Antigüedad | Publicado en enero de 2026 (~11 meses) |
+| Licencia | AGPL-3.0 |
+| Actividad | Muy alta: commits y releases a diario |
+| Comunidad | ~11 400 estrellas, ~900 forks en GitHub |
+| Mantenedores | **Un desarrollador principal con ~96 % de los commits** |
+| Alta disponibilidad | No: una instancia no puede correr en dos copias |
+| Recuperación | Backup integrado (`fluxerd backup`); sin recuperación a un punto en el tiempo con la base incluida |
+
+**A favor:** todo en un contenedor, instalación de unos minutos, backup integrado, requisitos bajos para lo que ofrece.
 
 **En contra:**
 
 - Sin puente a Discord.
-- Muchos servicios que mantener y actualizar.
-- **Madurez sin validar.** Antes de comprometerse, revisar actividad del repositorio, número de mantenedores, licencia y ritmo de releases.
+- **Riesgo de continuidad:** si el desarrollador principal lo deja, el proyecto queda en el aire. La licencia AGPL permite que la comunidad lo continúe con un fork, pero eso no está garantizado.
+- La arquitectura cambia rápido (pasó de unos 20 contenedores a uno en pocos meses): habrá migraciones.
 
 ---
 
@@ -62,7 +80,7 @@ Matrix es un protocolo abierto y federado. El homeserver es Synapse; los usuario
 | Clientes | Element / Element X | Web, escritorio y móvil |
 | Voz y video | Element Call + LiveKit | Llamadas grupales |
 | Puente a Discord | mautrix-discord | Sincroniza mensajes con Discord |
-| Proxy y TLS | Caddy o Traefik (según el playbook) | Reverse proxy y certificados |
+| Proxy y TLS | Traefik (por defecto en el playbook) | Reverse proxy y certificados |
 
 **Despliegue:** [matrix-docker-ansible-deploy](https://github.com/spantaleev/matrix-docker-ansible-deploy). Un solo playbook instala y actualiza todos los componentes anteriores. Es lo que hace viable C2 para una persona sola.
 
@@ -78,67 +96,68 @@ Matrix es un protocolo abierto y federado. El homeserver es Synapse; los usuario
 > [!WARNING]
 > Usar **bot / relay** por defecto. Puppeting solo para quien acepte el riesgo de forma explícita.
 
-**A favor:** protocolo abierto; puentes a Discord, Telegram, IRC y más; despliegue reproducible.
+**A favor:** protocolo abierto; puentes a Discord, Telegram, IRC y más; despliegue reproducible; ecosistema con muchos mantenedores.
 
 **En contra:** Synapse consume bastante memoria; más piezas en juego (MAS, Element Call, bridges).
 
 ---
 
-## 3. Requisitos comunes
+## 3. Requisitos
 
 ### Hardware
 
-| Recurso | Mínimo | Recomendado |
+| Recurso | C1 — Fluxer | C2 — Matrix |
 | :--- | :--- | :--- |
-| CPU | 2 núcleos | 4 núcleos |
-| RAM | 4 GB | 8 GB |
-| Disco | 20 GB | 50 GB+ (crece con adjuntos, media e índice de búsqueda) |
+| CPU | 2 núcleos | 2 núcleos (4 recomendado) |
+| RAM | 2 GB mín. / 4 GB con uso intenso | 4 GB mín. / 8 GB recomendado |
+| Disco | 20 GB+ (crece con adjuntos e índice) | 20 GB+ (crece con media y salas federadas) |
+| Sistema | Linux 64 bits, Docker 24+ con Compose | Linux, Docker; Ansible en la máquina desde la que se despliega |
 
-Con 4 GB, C1 va justo (Meilisearch, PostgreSQL y LiveKit son los que más consumen). C2 aguanta con 4 GB si hay pocos usuarios y la federación está cerrada; unirse a salas federadas grandes dispara la memoria de Synapse.
+C2 aguanta con 4 GB si hay pocos usuarios y la federación está cerrada; unirse a salas federadas grandes dispara la memoria de Synapse.
 
 ### Red
 
 - Un dominio propio con DNS apuntando al servidor. C2 necesita además varios subdominios (homeserver, Element, Element Call…); el playbook indica cuáles.
 - IP pública. **Con CGNAT o IP dinámica (habitual en conexiones domésticas) la voz no funciona** sin un VPS o un túnel que soporte UDP.
 
-| Puerto | Protocolo | Uso |
-| :--- | :--- | :--- |
-| 80, 443 | TCP | HTTP/HTTPS |
-| 7881 | TCP | LiveKit, respaldo por TCP |
-| 50000–60000 | UDP | LiveKit, audio y video |
-| 3478 | UDP | TURN (incluido en LiveKit) |
-| 8448 | TCP | Federación Matrix (solo C2 y solo si se federa; se puede delegar al 443) |
-
-Los rangos exactos dependen de la configuración final.
+| Puerto | C1 | C2 | Uso |
+| :--- | :---: | :---: | :--- |
+| 80/tcp, 443/tcp | ✔ | ✔ | HTTP/HTTPS |
+| 443/udp | ✔ | | HTTP/3 |
+| 7881/tcp | ✔ | ✔ | LiveKit, ICE por TCP |
+| 7882/udp | ✔ | ✔ | LiveKit, audio y video |
+| 3479/udp, 5350/tcp | | ✔ | TURN integrado en LiveKit |
+| 30000–30020/udp | | ✔ | Rango de relay TURN |
+| 8448/tcp | | Opcional | Federación Matrix (se puede delegar al 443) |
 
 ### Backups
 
-| Qué | Cómo | Cuándo |
+| | C1 — Fluxer | C2 — Matrix |
 | :--- | :--- | :--- |
-| PostgreSQL | `pg_dump` programado | Diario |
-| Archivos y media | Copia de volúmenes (SeaweedFS en C1, media store en C2) | Diario |
-| Secretos y configuración | `.env`, clave de firma del homeserver, config del bridge | En cada cambio |
-| Copia externa | `restic` o `borg` hacia almacenamiento fuera del servidor | Diario |
+| Cómo | `fluxerd backup` genera un único `.tar.zst` con base de datos, archivos, claves y certificados | `pg_dump` de PostgreSQL + copia del media store + configuración del playbook |
+| Dónde se guarda por defecto | Dentro del propio volumen (`/var/lib/fluxer/backups`) | Donde se configure |
+| Copia externa | Obligatoria: si se pierde el volumen, se pierden también los backups | `restic` o `borg` hacia almacenamiento fuera del servidor |
 
 > [!IMPORTANT]
-> Perder la **clave de firma del homeserver** (C2) obliga a rehacer la identidad del servidor ante la federación. Un backup no cuenta hasta haber probado la restauración.
+> Los backups contienen **todas las contraseñas y claves**: deben guardarse cifrados. En C2, perder la clave de firma del homeserver obliga a rehacer la identidad del servidor ante la federación. Un backup no cuenta hasta haber probado la restauración.
 
 ---
 
 ## 4. Decisiones pendientes
 
 1. **¿El puente a Discord es imprescindible?** Decide entre C1 y C2.
-2. **Usuarios esperados** (10 / 50 / 500). Define hardware y Synapse vs. Tuwunel.
-3. **Dónde corre:** VPS o servidor doméstico. En casa, comprobar CGNAT antes de nada.
-4. **Quién lo mantiene** y con qué disponibilidad.
-5. **Dominio** y si se quiere federar con otros servidores Matrix.
+2. **¿Es aceptable depender de un solo mantenedor (C1)?**
+3. **Usuarios esperados** (10 / 50 / 500). Define hardware y Synapse vs. Tuwunel.
+4. **Dónde corre:** VPS o servidor doméstico. En casa, comprobar CGNAT antes de nada.
+5. **Quién lo mantiene** y con qué disponibilidad.
+6. **Dominio** y si se quiere federar con otros servidores Matrix.
 
 ## 5. Próximos pasos
 
 1. [ ] Responder las decisiones pendientes.
-2. [ ] Evaluar la madurez de Fluxer (actividad, mantenedores, licencia, releases).
-3. [ ] Prueba de concepto de la variante elegida en un VPS de 4–8 GB: texto, una llamada de voz y, en C2, el puente a Discord en modo bot.
-4. [ ] Backups automáticos con una restauración probada.
+2. [x] Evaluar la madurez de Fluxer (ver [Evaluación de madurez](#evaluación-de-madurez)).
+3. [ ] Prueba de concepto de la variante elegida en un VPS: texto, una llamada de voz y, en C2, el puente a Discord en modo bot.
+4. [ ] Backups automáticos con copia externa y una restauración probada.
 5. [ ] Monitoreo básico (Uptime Kuma) y SMTP para recuperar cuentas.
 6. [ ] Más adelante, si hace falta: moderación (Draupnir en C2), SSO (Authentik o Keycloak), más bridges, federación abierta.
 
@@ -151,20 +170,19 @@ Propuesta; se irá creando a medida que avance el proyecto.
 ```text
 Ovis-/
 ├── README.md
-├── .gitignore              # Excluye .env, secretos y datos
+├── .gitignore              # Excluye .env, secretos, datos y backups
 ├── assets/
 │   └── banner.svg
 ├── docs/
 │   └── decisiones/         # Una nota por decisión tomada (ADR)
 ├── c1-fluxer/
-│   ├── docker-compose.yml  # Adaptado del compose oficial
-│   ├── .env.example
-│   └── Caddyfile
+│   ├── compose.yaml        # Basado en el compose oficial (un servicio)
+│   └── fluxer.env.example
 ├── c2-matrix/
 │   └── inventory/          # Variables del playbook Ansible
 └── scripts/
-    └── backup.sh           # pg_dump + volúmenes + copia externa
+    └── backup.sh           # Backup + copia externa cifrada
 ```
 
 > [!CAUTION]
-> El inventario de Ansible (`vars.yml`) y los `.env` contienen contraseñas y claves. **Nunca se suben al repositorio**: solo plantillas `.example`.
+> `fluxer.env`, el inventario de Ansible (`vars.yml`) y los backups contienen contraseñas y claves. **Nunca se suben al repositorio**: solo plantillas `.example`.
