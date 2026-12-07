@@ -1,12 +1,28 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="Ovis canadensis — Stack Técnico (Ruta C)" width="100%">
+  <img src="assets/banner.svg" alt="Ovis canadensis — Un espacio de comunidad propio" width="100%">
 </p>
 
-# Ovis canadensis — Stack Técnico (Ruta C)
+<p align="center">
+  <b>Texto, voz, video y archivos en un servidor que controlamos nosotros.</b><br>
+  <a href="#cuál-elegir">Cuál elegir</a> ·
+  <a href="#1-variante-c1--fluxer">C1 Fluxer</a> ·
+  <a href="#2-variante-c2--matrix-con-puentes">C2 Matrix</a> ·
+  <a href="#3-requisitos">Requisitos</a> ·
+  <a href="#5-próximos-pasos">Próximos pasos</a>
+</p>
 
-Ovis canadensis es un espacio de comunidad propio: canales de texto, salas de voz y video, búsqueda y archivos compartidos, en un servidor que controlamos nosotros. Sin depender de plataformas de terceros, sin ceder los datos.
+## Qué es Ovis
 
-Este documento define el stack y las decisiones técnicas de la Ruta C: funcionalidad completa, pensada para durar.
+Un espacio de comunidad propio: canales de texto, salas de voz y video, búsqueda y archivos compartidos. Este documento define el stack de la **Ruta C**, la de funcionalidad completa, pensada para durar.
+
+El nombre viene del borrego cimarrón (*Ovis canadensis*): vive en terreno propio, alto y difícil, y no se mueve de ahí. Esa es la idea.
+
+### Principios
+
+- **Nuestros datos, nuestro servidor.** Nada depende de una plataforma que pueda cambiar las reglas o cerrar.
+- **Código abierto.** Todo el stack es libre y se puede auditar, migrar o bifurcar.
+- **Simple de mantener.** Si una persona no puede operarlo sola, está mal diseñado.
+- **Abierto hacia afuera cuando haga falta.** Poder conectar con otras comunidades sin obligarlas a mudarse.
 
 > [!NOTE]
 > **Fase de diseño.** Todavía no hay nada desplegado. Las decisiones abiertas están en [Decisiones pendientes](#4-decisiones-pendientes). Datos verificados a diciembre de 2026.
@@ -35,6 +51,27 @@ Este documento define el stack y las decisiones técnicas de la Ruta C: funciona
 
 Desde finales de 2026, **toda la instancia corre en un único contenedor**. Dentro, `fluxerd` arranca, vigila y reinicia cada parte. Todos los datos (base de datos, archivos, índice de búsqueda, certificados, claves y backups) viven en un único volumen, `fluxer-data`.
 
+```mermaid
+flowchart LR
+    U(["Usuarios<br/>web · escritorio · móvil"])
+    subgraph C["Contenedor fluxer"]
+        direction LR
+        E["Caddy<br/>HTTPS"] --> A["API<br/>TypeScript"]
+        E --> G["Gateway<br/>Gleam"]
+        A <--> Q["NATS"]
+        G <--> Q
+        A --> DB[("PostgreSQL")]
+        A --> S["Meilisearch"]
+        A --> F[("Archivos")]
+        LK["LiveKit"]
+    end
+    U -- "443" --> E
+    U -- "7881 / 7882 voz" --> LK
+```
+
+<details>
+<summary><b>Detalle de componentes</b></summary>
+
 | Parte | Tecnología | Función | ¿Opcional? |
 | :--- | :--- | :--- | :--- |
 | `fluxerd` | Go / Rust | Supervisor; incluye el proxy (Caddy) y la cola de mensajes (NATS) | No |
@@ -47,6 +84,8 @@ Desde finales de 2026, **toda la instancia corre en un único contenedor**. Dent
 | Voz y video | LiveKit | SFU de audio y video | Sí, o en otra máquina |
 
 Valkey y SeaweedFS solo aparecen en instalaciones antiguas; las nuevas no los usan.
+
+</details>
 
 ### Evaluación de madurez
 
@@ -74,6 +113,26 @@ Valkey y SeaweedFS solo aparecen en instalaciones antiguas; las nuevas no los us
 
 Matrix es un protocolo abierto y federado: cada servidor es independiente, pero puede hablar con el resto de la red y, mediante puentes, con otras plataformas. El homeserver es Synapse; los usuarios entran con Element (web/escritorio) o Element X (móvil). Las llamadas usan Element Call, que corre sobre LiveKit, el mismo SFU que C1.
 
+```mermaid
+flowchart LR
+    U(["Usuarios<br/>Element · Element X"])
+    subgraph S["Nuestro servidor"]
+        T["Traefik<br/>HTTPS"] --> MAS["MAS<br/>login"]
+        T --> SY["Synapse"]
+        T --> EC["Element Call"]
+        SY --> DB[("PostgreSQL")]
+        SY --- BR["Puentes<br/>mautrix"]
+        EC --> LK["LiveKit"]
+    end
+    U -- "443" --> T
+    U -- "7881 / 7882 voz" --> LK
+    BR --- X(["Otras plataformas"])
+    SY -.- M(["Red Matrix<br/>(opcional)"])
+```
+
+<details>
+<summary><b>Detalle de componentes</b></summary>
+
 | Componente | Tecnología | Función |
 | :--- | :--- | :--- |
 | Homeserver | Synapse | Núcleo del protocolo |
@@ -83,6 +142,8 @@ Matrix es un protocolo abierto y federado: cada servidor es independiente, pero 
 | Voz y video | Element Call + LiveKit | Llamadas grupales |
 | Puentes | mautrix-discord, mautrix-telegram… | Conectan salas con otras plataformas |
 | Proxy y TLS | Traefik (por defecto en el playbook) | Reverse proxy y certificados |
+
+</details>
 
 **Despliegue:** [matrix-docker-ansible-deploy](https://github.com/spantaleev/matrix-docker-ansible-deploy). Un solo playbook instala y actualiza todos los componentes anteriores. Es lo que hace viable C2 para una persona sola.
 

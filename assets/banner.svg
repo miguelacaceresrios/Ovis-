@@ -1,13 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="Ovis canadensis — Stack Técnico (Ruta C)">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="Ovis canadensis — Un espacio de comunidad propio">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0f172a"/>
-      <stop offset="1" stop-color="#1e293b"/>
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="0.65" stop-color="#1b2540"/>
+      <stop offset="1" stop-color="#3a3350"/>
     </linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b4a6b"/>
+      <stop offset="1" stop-color="#26304a"/>
+    </linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2338"/>
+      <stop offset="1" stop-color="#121726"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fde68a" stop-opacity="0.95"/>
+      <stop offset="0.6" stop-color="#fbbf24" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="1200" height="300" fill="url(#sky)"/>
-  <path d="M0 300 L0 215 L130 150 L210 195 L330 110 L450 200 L560 160 L650 215 L760 130 L880 205 L980 155 L1080 210 L1200 165 L1200 300 Z" fill="#334155" opacity="0.55"/>
-  <path d="M0 300 L0 250 L160 205 L290 245 L420 190 L560 250 L700 215 L850 255 L1000 200 L1120 240 L1200 225 L1200 300 Z" fill="#475569" opacity="0.6"/>
-  <text x="600" y="128" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" font-style="italic" fill="#f8fafc">Ovis canadensis</text>
-  <text x="600" y="176" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" letter-spacing="4" fill="#94a3b8">STACK TÉCNICO · RUTA C</text>
+
+  <rect width="1200" height="320" fill="url(#sky)"/>
+
+  <!-- estrellas -->
+  <g fill="#e2e8f0">
+    <circle cx="80" cy="40" r="1.2" opacity="0.8"/><circle cx="190" cy="85" r="1" opacity="0.5"/>
+    <circle cx="260" cy="30" r="1.4" opacity="0.7"/><circle cx="370" cy="62" r="1" opacity="0.6"/>
+    <circle cx="455" cy="22" r="1.2" opacity="0.5"/><circle cx="720" cy="35" r="1" opacity="0.6"/>
+    <circle cx="800" cy="78" r="1.3" opacity="0.7"/><circle cx="905" cy="28" r="1" opacity="0.5"/>
+    <circle cx="1120" cy="60" r="1.2" opacity="0.6"/><circle cx="1165" cy="24" r="1" opacity="0.8"/>
+    <circle cx="140" cy="130" r="1" opacity="0.4"/><circle cx="1060" cy="120" r="1" opacity="0.4"/>
+  </g>
+
+  <!-- luna -->
+  <circle cx="1010" cy="82" r="60" fill="url(#moon)"/>
+  <circle cx="1010" cy="82" r="22" fill="#fde68a"/>
+
+  <!-- montañas -->
+  <path d="M0 320 L0 230 L120 170 L200 205 L320 120 L440 210 L540 168 L640 222 L760 140 L870 212 L975 160 L1080 218 L1200 170 L1200 320 Z" fill="url(#far)"/>
+  <path d="M320 120 L345 140 L330 138 L318 150 L305 138 L295 141 Z M760 140 L783 158 L770 156 L758 168 L746 156 L737 159 Z" fill="#cbd5e1" opacity="0.55"/>
+  <path d="M0 320 L0 262 L150 220 L280 258 L410 205 L560 262 L700 228 L850 268 L1000 214 L1120 252 L1200 238 L1200 320 Z" fill="url(#near)"/>
+
+  <!-- cuerno en espiral -->
+  <g transform="translate(600 92)" fill="none" stroke="#fbbf24" stroke-width="5" stroke-linecap="round">
+    <path d="M-30 6 C-30 -22 6 -30 22 -12 C36 4 26 26 6 26 C-10 26 -16 10 -6 2 C2 -4 12 2 8 10"/>
+  </g>
+
+  <text x="600" y="172" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="60" font-weight="700" font-style="italic" fill="#f8fafc">Ovis canadensis</text>
+  <text x="600" y="210" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" letter-spacing="3" fill="#cbd5e1">UN ESPACIO DE COMUNIDAD PROPIO</text>
 </svg>
