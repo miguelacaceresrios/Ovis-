@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="Ovis canadensis — Stack Técnico (Ruta C)">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="300" fill="url(#sky)"/>
+  <path d="M0 300 L0 215 L130 150 L210 195 L330 110 L450 200 L560 160 L650 215 L760 130 L880 205 L980 155 L1080 210 L1200 165 L1200 300 Z" fill="#334155" opacity="0.55"/>
+  <path d="M0 300 L0 250 L160 205 L290 245 L420 190 L560 250 L700 215 L850 255 L1000 200 L1120 240 L1200 225 L1200 300 Z" fill="#475569" opacity="0.6"/>
+  <text x="600" y="128" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" font-style="italic" fill="#f8fafc">Ovis canadensis</text>
+  <text x="600" y="176" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" letter-spacing="4" fill="#94a3b8">STACK TÉCNICO · RUTA C</text>
+</svg>
