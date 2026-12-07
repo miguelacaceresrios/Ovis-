@@ -41,11 +41,6 @@
   <path d="M320 120 L345 140 L330 138 L318 150 L305 138 L295 141 Z M760 140 L783 158 L770 156 L758 168 L746 156 L737 159 Z" fill="#cbd5e1" opacity="0.55"/>
   <path d="M0 320 L0 262 L150 220 L280 258 L410 205 L560 262 L700 228 L850 268 L1000 214 L1120 252 L1200 238 L1200 320 Z" fill="url(#near)"/>
 
-  <!-- cuerno en espiral -->
-  <g transform="translate(600 92)" fill="none" stroke="#fbbf24" stroke-width="5" stroke-linecap="round">
-    <path d="M-30 6 C-30 -22 6 -30 22 -12 C36 4 26 26 6 26 C-10 26 -16 10 -6 2 C2 -4 12 2 8 10"/>
-  </g>
-
   <text x="600" y="172" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="60" font-weight="700" font-style="italic" fill="#f8fafc">Ovis canadensis</text>
   <text x="600" y="210" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" letter-spacing="3" fill="#cbd5e1">UN ESPACIO DE COMUNIDAD PROPIO</text>
 </svg>
