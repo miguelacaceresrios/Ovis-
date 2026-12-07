@@ -4,7 +4,9 @@
 
 # Ovis canadensis — Stack Técnico (Ruta C)
 
-Plataforma de comunicación autoalojada con texto, voz, video, búsqueda y archivos. Este documento define el stack y las decisiones técnicas de la Ruta C (funcionalidad completa, despliegue a largo plazo).
+Ovis canadensis es un espacio de comunidad propio: canales de texto, salas de voz y video, búsqueda y archivos compartidos, en un servidor que controlamos nosotros. Sin depender de plataformas de terceros, sin ceder los datos.
+
+Este documento define el stack y las decisiones técnicas de la Ruta C: funcionalidad completa, pensada para durar.
 
 > [!NOTE]
 > **Fase de diseño.** Todavía no hay nada desplegado. Las decisiones abiertas están en [Decisiones pendientes](#4-decisiones-pendientes). Datos verificados a diciembre de 2026.
@@ -13,21 +15,21 @@ Plataforma de comunicación autoalojada con texto, voz, video, búsqueda y archi
 
 | | C1 — Fluxer | C2 — Matrix |
 | :--- | :--- | :--- |
-| **Elegir si…** | Se quiere una experiencia tipo Discord y no hace falta conectar con Discord | Hace falta puente con Discord u otras plataformas |
+| **Elegir si…** | La prioridad es una plataforma completa y simple de operar | La prioridad es conectar con otras plataformas y redes |
 | **Voz y video** | LiveKit (incluido) | Element Call + LiveKit |
-| **Puente a Discord** | No | Sí (mautrix-discord) |
+| **Interoperabilidad** | Ninguna | Puentes a Discord, Telegram, IRC y federación Matrix |
 | **Despliegue** | Un contenedor con Docker Compose | Playbook Ansible (varios contenedores) |
 | **RAM** | 2 GB mín. / 4 GB recomendado | 4 GB mín. / 8 GB recomendado |
 | **Madurez** | Joven (enero de 2026), muy activo | Muy madura |
-| **Riesgo principal** | Depende casi por completo de una persona | Más piezas que operar; ToS de Discord en modo puppeting |
+| **Riesgo principal** | Depende casi por completo de una persona | Más piezas que operar |
 
-**Regla rápida:** si el puente a Discord es imprescindible → C2. Si no, C1 es bastante más simple de operar, siempre que se acepte el riesgo de depender de un solo mantenedor.
+**Regla rápida:** si hay que conectar con comunidades que ya viven en otras plataformas → C2. Si no, C1 es bastante más simple de operar, siempre que se acepte el riesgo de depender de un solo mantenedor.
 
 ---
 
 ## 1. Variante C1 — Fluxer
 
-[Fluxer](https://github.com/fluxerapp/fluxer) es una plataforma de chat autoalojada tipo Discord: texto, voz, video, compartir pantalla, hilos, foros, roles y moderación. Los mismos clientes de escritorio y móvil sirven para la instancia oficial y para las autoalojadas.
+[Fluxer](https://github.com/fluxerapp/fluxer) es una plataforma de comunidad autoalojada y de código abierto: servidores con canales de texto, voz y video, compartir pantalla, hilos, foros, roles y moderación. Los mismos clientes de escritorio y móvil sirven para la instancia oficial y para las autoalojadas.
 
 ### Arquitectura
 
@@ -62,7 +64,7 @@ Valkey y SeaweedFS solo aparecen en instalaciones antiguas; las nuevas no los us
 
 **En contra:**
 
-- Sin puente a Discord.
+- Isla cerrada: no se conecta con otras plataformas.
 - **Riesgo de continuidad:** si el desarrollador principal lo deja, el proyecto queda en el aire. La licencia AGPL permite que la comunidad lo continúe con un fork, pero eso no está garantizado.
 - La arquitectura cambia rápido (pasó de unos 20 contenedores a uno en pocos meses): habrá migraciones.
 
@@ -70,7 +72,7 @@ Valkey y SeaweedFS solo aparecen en instalaciones antiguas; las nuevas no los us
 
 ## 2. Variante C2 — Matrix con puentes
 
-Matrix es un protocolo abierto y federado. El homeserver es Synapse; los usuarios entran con Element (web/escritorio) o Element X (móvil). Las llamadas usan Element Call, que corre sobre LiveKit, el mismo SFU que C1.
+Matrix es un protocolo abierto y federado: cada servidor es independiente, pero puede hablar con el resto de la red y, mediante puentes, con otras plataformas. El homeserver es Synapse; los usuarios entran con Element (web/escritorio) o Element X (móvil). Las llamadas usan Element Call, que corre sobre LiveKit, el mismo SFU que C1.
 
 | Componente | Tecnología | Función |
 | :--- | :--- | :--- |
@@ -79,14 +81,16 @@ Matrix es un protocolo abierto y federado. El homeserver es Synapse; los usuario
 | Base de datos | PostgreSQL | Persistencia de Synapse y MAS |
 | Clientes | Element / Element X | Web, escritorio y móvil |
 | Voz y video | Element Call + LiveKit | Llamadas grupales |
-| Puente a Discord | mautrix-discord | Sincroniza mensajes con Discord |
+| Puentes | mautrix-discord, mautrix-telegram… | Conectan salas con otras plataformas |
 | Proxy y TLS | Traefik (por defecto en el playbook) | Reverse proxy y certificados |
 
 **Despliegue:** [matrix-docker-ansible-deploy](https://github.com/spantaleev/matrix-docker-ansible-deploy). Un solo playbook instala y actualiza todos los componentes anteriores. Es lo que hace viable C2 para una persona sola.
 
 **Homeserver alternativo:** [Tuwunel](https://github.com/matrix-construct/tuwunel) (Rust, sucesor de conduwuit). Usa mucha menos memoria que Synapse, pero es menos maduro y la compatibilidad con bridges es menor. Solo vale la pena con hardware muy justo.
 
-### Puente a Discord: qué modo usar
+### Puentes: modo de operación
+
+Ejemplo con Discord, el caso más delicado por sus términos de servicio:
 
 | Modo | Cómo funciona | Riesgo |
 | :--- | :--- | :--- |
@@ -96,7 +100,7 @@ Matrix es un protocolo abierto y federado. El homeserver es Synapse; los usuario
 > [!WARNING]
 > Usar **bot / relay** por defecto. Puppeting solo para quien acepte el riesgo de forma explícita.
 
-**A favor:** protocolo abierto; puentes a Discord, Telegram, IRC y más; despliegue reproducible; ecosistema con muchos mantenedores.
+**A favor:** protocolo abierto; federación y puentes a otras plataformas; despliegue reproducible; ecosistema con muchos mantenedores.
 
 **En contra:** Synapse consume bastante memoria; más piezas en juego (MAS, Element Call, bridges).
 
@@ -145,7 +149,7 @@ C2 aguanta con 4 GB si hay pocos usuarios y la federación está cerrada; unirse
 
 ## 4. Decisiones pendientes
 
-1. **¿El puente a Discord es imprescindible?** Decide entre C1 y C2.
+1. **¿Hay que conectar con comunidades en otras plataformas?** Decide entre C1 y C2.
 2. **¿Es aceptable depender de un solo mantenedor (C1)?**
 3. **Usuarios esperados** (10 / 50 / 500). Define hardware y Synapse vs. Tuwunel.
 4. **Dónde corre:** VPS o servidor doméstico. En casa, comprobar CGNAT antes de nada.
@@ -156,7 +160,7 @@ C2 aguanta con 4 GB si hay pocos usuarios y la federación está cerrada; unirse
 
 1. [ ] Responder las decisiones pendientes.
 2. [x] Evaluar la madurez de Fluxer (ver [Evaluación de madurez](#evaluación-de-madurez)).
-3. [ ] Prueba de concepto de la variante elegida en un VPS: texto, una llamada de voz y, en C2, el puente a Discord en modo bot.
+3. [ ] Prueba de concepto de la variante elegida en un VPS: texto, una llamada de voz y, en C2, un puente en modo bot.
 4. [ ] Backups automáticos con copia externa y una restauración probada.
 5. [ ] Monitoreo básico (Uptime Kuma) y SMTP para recuperar cuentas.
 6. [ ] Más adelante, si hace falta: moderación (Draupnir en C2), SSO (Authentik o Keycloak), más bridges, federación abierta.
